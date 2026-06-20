@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lumina Estates • Luxury Homes</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+  <style>
+    body { font-family: system-ui, sans-serif; }
+    .hero { 
+      background: linear-gradient(rgba(0,0,0,0.75), rgba(0,0,0,0.8)), 
+                  url('https://picsum.photos/id/1015/2000/1200') center/cover; 
+    }
+    .property-img {
+      height: 260px;
+      object-fit: cover;
+      border-radius: 16px 16px 0 0;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-white">
+
+  <nav class="bg-black/90 sticky top-0 z-50 border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-6 py-5 flex justify-between items-center">
+      <h1 class="text-4xl font-bold text-amber-500">LUMINA ESTATES</h1>
+      <div class="flex gap-8 items-center">
+        <a href="#properties" class="hover:text-amber-400">Properties</a>
+        <button onclick="showCart()" class="hover:text-amber-400">Favorites (<span id="cart-count">0</span>)</button>
+        <button onclick="adminLogin()" class="bg-white text-black px-6 py-2 rounded-full font-medium">Admin</button>
+      </div>
+    </div>
+  </nav>
+
+  <section class="hero h-screen flex items-center justify-center text-center px-6">
+    <div>
+      <h2 class="text-6xl md:text-7xl font-bold mb-6">Exceptional Homes.<br>Timeless Living.</h2>
+      <p class="text-2xl text-gray-300 mb-10">Curated luxury properties worldwide</p>
+      <a href="#properties" class="inline-block bg-amber-600 hover:bg-amber-700 px-10 py-5 rounded-2xl text-xl">Explore Properties</a>
+    </div>
+  </section>
+
+  <section id="properties" class="max-w-7xl mx-auto px-6 py-20">
+    <h2 class="text-5xl font-bold text-center mb-12">Featured Properties</h2>
+    <div id="properties-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"></div>
+  </section>
+
+  <!-- Favorites Modal -->
+  <div id="cart-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+    <div class="bg-zinc-900 p-8 rounded-3xl max-w-lg w-full">
+      <h3 class="text-3xl font-bold mb-6">Your Shortlist</h3>
+      <div id="cart-items"></div>
+      <div class="mt-8 text-2xl font-bold">Total Value: $<span id="cart-total">0</span></div>
+      <button onclick="checkout()" class="mt-6 w-full bg-amber-600 py-4 rounded-2xl text-lg">Request Viewings</button>
+      <button onclick="hideCart()" class="mt-3 w-full py-4 text-gray-400">Close</button>
+    </div>
+  </div>
+
+  <!-- Admin Modal -->
+  <div id="admin-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+    <div class="bg-zinc-900 rounded-3xl max-w-2xl w-full mx-4 p-8 max-h-[90vh] overflow-auto">
+      <div class="flex justify-between items-center mb-6">
+        <h3 class="text-3xl font-bold">Admin Portal</h3>
+        <button onclick="logoutAdmin()" class="text-red-500 text-2xl">✕</button>
+      </div>
+
+      <div id="admin-login-screen">
+        <input type="password" id="passcode" placeholder="Enter Admin Passcode" class="w-full px-6 py-4 bg-zinc-800 rounded-2xl text-lg mb-4">
+        <button onclick="verifyPasscode()" class="w-full bg-white text-black py-4 rounded-2xl font-medium">Enter</button>
+      </div>
+
+      <div id="admin-panel-screen" class="hidden">
+        <h4 class="font-semibold mb-4">Add New Property</h4>
+        <input id="new-name" placeholder="Property Title (e.g. Oceanfront Villa)" class="w-full px-6 py-4 bg-zinc-800 rounded-2xl mb-3">
+        <input id="new-price" type="number" placeholder="Price ($)" class="w-full px-6 py-4 bg-zinc-800 rounded-2xl mb-3">
+        <input id="new-image" placeholder="Image URL (Unsplash, Imgur, etc)" class="w-full px-6 py-4 bg-zinc-800 rounded-2xl mb-3">
+        <input id="new-location" placeholder="Location (e.g. Malibu, California)" class="w-full px-6 py-4 bg-zinc-800 rounded-2xl mb-3">
+        <textarea id="new-desc" placeholder="Description (bedrooms, features, etc)" class="w-full px-6 py-4 bg-zinc-800 rounded-2xl mb-3"></textarea>
+        
+        <button onclick="addProperty()" class="w-full bg-amber-600 py-4 rounded-2xl mb-8">Add Property</button>
+
+        <h4 class="font-semibold mb-4">Current Properties</h4>
+        <div id="admin-properties-list" class="space-y-6"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let properties = JSON.parse(localStorage.getItem('realEstateProperties')) || [
+      { 
+        id: 1, 
+        name: "Oceanfront Villa", 
+        price: 4250000, 
+        desc: "5 Bed | 6 Bath | Private Beach Access",
+        location: "Malibu, California",
+        image: "https://picsum.photos/id/1015/800/600"
+      },
+      { 
+        id: 2, 
+        name: "Downtown Penthouse", 
+        price: 2850000, 
+        desc: "3 Bed | 4 Bath | Skyline Views",
+        location: "New York City",
+        image: "https://picsum.photos/id/201/800/600"
+      }
+    ];
+
+    let favorites = [];
+    let orders = JSON.parse(localStorage.getItem('realEstateInquiries')) || [];
+    const ADMIN_CODE = "admin123";
+
+    function renderProperties() {
+      const grid = document.getElementById('properties-grid');
+      grid.innerHTML = properties.map(p => `
+        <div class="bg-zinc-900 border border-white/10 rounded-3xl overflow-hidden hover:border-amber-500 transition-all">
+          <img src="${p.image || 'https://picsum.photos/id/1015/800/600'}" class="property-img w-full" alt="${p.name}">
+          <div class="p-8">
+            <p class="text-amber-400 text-sm">${p.location}</p>
+            <h3 class="text-2xl font-semibold mt-2">${p.name}</h3>
+            <p class="text-gray-400 my-4">${p.desc}</p>
+            <div class="flex justify-between items-center">
+              <span class="text-4xl font-bold">$${(p.price/1000000).toFixed(1)}M</span>
+              <button onclick="addToFavorites(${p.id})" class="bg-amber-600 px-8 py-3 rounded-2xl hover:bg-amber-700">Add to Favorites</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addToFavorites(id) {
+      const property = properties.find(p => p.id === id);
+      if (!favorites.find(f => f.id === id)) {
+        favorites.push(property);
+        document.getElementById('cart-count').textContent = favorites.length;
+        alert(`${property.name} added to favorites!`);
+      } else {
+        alert("Already in favorites");
+      }
+    }
+
+    function showCart() {
+      if (favorites.length === 0) return alert("Your favorites list is empty");
+      
+      let itemsHTML = favorites.map(item => `
+        <div class="flex justify-between py-4 border-b border-white/10">
+          <div>
+            <p class="font-medium">${item.name}</p>
+            <p class="text-sm text-gray-400">${item.location}</p>
+          </div>
+          <p class="font-bold">$${(item.price/1000000).toFixed(1)}M</p>
+        </div>
+      `).join('');
+      
+      let total = favorites.reduce((sum, item) => sum + item.price, 0);
+      
+      document.getElementById('cart-items').innerHTML = itemsHTML;
+      document.getElementById('cart-total').textContent = (total/1000000).toFixed(1) + "M";
+      document.getElementById('cart-modal').classList.remove('hidden');
+    }
+
+    function hideCart() {
+      document.getElementById('cart-modal').classList.add('hidden');
+    }
+
+    function checkout() {
+      if (favorites.length === 0) return;
+      const inquiry = {
+        id: Date.now(),
+        date: new Date().toLocaleString(),
+        properties: [...favorites],
+        totalValue: favorites.reduce((a,b)=>a+b.price,0)
+      };
+      orders.unshift(inquiry);
+      localStorage.setItem('realEstateInquiries', JSON.stringify(orders));
+      
+      alert("✅ Inquiry Sent to Administrator!\n\nThe team will contact you shortly for viewings.");
+      favorites = [];
+      document.getElementById('cart-count').textContent = 0;
+      hideCart();
+    }
+
+    // Admin Functions
+    function adminLogin() {
+      document.getElementById('admin-modal').classList.remove('hidden');
+    }
+
+    function verifyPasscode() {
+      if (document.getElementById('passcode').value === ADMIN_CODE) {
+        document.getElementById('admin-login-screen').classList.add('hidden');
+        document.getElementById('admin-panel-screen').classList.remove('hidden');
+        renderAdminPanel();
+      } else {
+        alert("Incorrect passcode");
+      }
+    }
+
+    function logoutAdmin() {
+      document.getElementById('admin-modal').classList.add('hidden');
+      document.getElementById('admin-login-screen').classList.remove('hidden');
+      document.getElementById('admin-panel-screen').classList.add('hidden');
+    }
+
+    function renderAdminPanel() {
+      const list = document.getElementById('admin-properties-list');
+      list.innerHTML = properties.map(p => `
+        <div class="flex gap-6 bg-zinc-800 p-6 rounded-2xl">
+          <img src="${p.image}" class="w-32 h-24 object-cover rounded-xl">
+          <div class="flex-1">
+            <p class="font-semibold">${p.name}</p>
+            <p class="text-amber-400">$${(p.price/1000000).toFixed(1)}M - ${p.location}</p>
+            <p class="text-sm text-gray-400">${p.desc}</p>
+          </div>
+          <button onclick="deleteProperty(${p.id})" class="text-red-500">Delete</button>
+        </div>
+      `).join('');
+    }
+
+    function addProperty() {
+      const name = document.getElementById('new-name').value;
+      const price = parseInt(document.getElementById('new-price').value);
+      const image = document.getElementById('new-image').value;
+      const location = document.getElementById('new-location').value;
+      const desc = document.getElementById('new-desc').value;
+
+      if (!name || !price) return alert("Title and price are required");
+
+      properties.push({
+        id: Date.now(),
+        name,
+        price,
+        image: image || "https://picsum.photos/id/1015/800/600",
+        location: location || "Location not specified",
+        desc: desc || "Luxury property"
+      });
+
+      localStorage.setItem('realEstateProperties', JSON.stringify(properties));
+      renderProperties();
+      renderAdminPanel();
+
+      // Clear inputs
+      document.getElementById('new-name').value = '';
+      document.getElementById('new-price').value = '';
+      document.getElementById('new-image').value = '';
+      document.getElementById('new-location').value = '';
+      document.getElementById('new-desc').value = '';
+    }
+
+    function deleteProperty(id) {
+      if (confirm("Delete this property?")) {
+        properties = properties.filter(p => p.id !== id);
+        localStorage.setItem('realEstateProperties', JSON.stringify(properties));
+        renderProperties();
+        renderAdminPanel();
+      }
+    }
+
+    // Initialize
+    renderProperties();
+  </script>
+</body>
+</html>
